@@ -5,6 +5,7 @@ import useDebounce from '../hooks/useDebounce';
 import { STATUSES, STATUS_LABELS } from '../utils/constants';
 import { formatDate, todayInput, toInputDate } from '../utils/dates';
 import Alert from './Alert';
+import Modal from './Modal';
 
 const SORTS = {
   '-createdAt': 'Newest first',
@@ -82,14 +83,11 @@ export default function ApplicationList({ refreshKey, onOpen, onEdit, onDelete, 
                     </td>
                     <td>{a.location || '—'}</td>
                     <td>
-                      <select
-                        className={`status-select badge-${a.status}`}
-                        value={a.status}
-                        onChange={(e) => onStatusChange(a, e.target.value)}
-                        aria-label={`Status for ${a.company}`}
-                      >
-                        {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-                      </select>
+                      <SelectStatus
+                        app={a}
+                        onChange={onStatusChange}
+                        initialStatus={a.status}
+                      />
                     </td>
                     <td>{formatDate(a.appliedOn)}</td>
                     <td className={overdue ? 'danger' : ''}>
@@ -115,5 +113,55 @@ export default function ApplicationList({ refreshKey, onOpen, onEdit, onDelete, 
         </div>
       )}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Compact inline component: when the user changes the status, open a small
+// modal with a text box (max 300 chars). On Confirm we call onStatusChange(app.id,
+// status, note); on Cancel we do nothing – the select stays at its previous value.
+function SelectStatus({ app, onChange, initialStatus }) {
+  const [open, setOpen] = useState(false);
+  const [statusValue, setStatusValue] = useState(initialStatus);
+  const [note, setNote] = useState('');
+
+  const handleSelect = (e) => {
+    e.preventDefault();
+    setStatusValue(e.target.value);
+    setOpen(true);
+  };
+
+  const handleConfirm = async () => {
+    setOpen(false);
+    if (onChange) {
+      await onChange(app, statusValue, note);
+    }
+  };
+
+  return open ? (
+    <Modal title="Change status" onClose={() => setOpen(false)}>
+      <p className="muted">Add a note (optional, max 300 characters)</p>
+      <textarea
+        rows={2}
+        placeholder="What happened?"
+        value={note}
+        onChange={(e) => setNote(e.target.value.trimEnd())}
+        maxLength={300}
+        aria-label="Status note"
+      />
+      <div className="actions">
+        <button type="button" className="btn" onClick={handleConfirm}>Confirm</button>
+        <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </Modal>
+  ) : (
+    <select
+      className={`status-select badge-${initialStatus}`}
+      value={statusValue}
+      onChange={handleSelect}
+      aria-label={`Status for ${app.company}`}
+    >
+      {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+    </select>
   );
 }

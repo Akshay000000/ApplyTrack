@@ -40,11 +40,12 @@ export default function App() {
     notify('success', `Saved ${updated.company}`);
   }
 
-  async function handleStatusChange(app, status) {
+  async function handleStatusChange(app, status, note) {
     try {
-      await api.changeStatus(app.id, status);
+      await api.changeStatus(app.id, status, note);
       refresh();
-      notify('success', `${app.company} moved to ${STATUS_LABELS[status]}`);
+      const noteText = note ? ` with note: "${note}"` : '';
+      notify('success', `${app.company} moved to ${STATUS_LABELS[status]}${noteText}`);
     } catch (err) {
       notify('error', err.message);
     }
