@@ -72,3 +72,22 @@ Code0 (frigga.code0) in VS Code, used on this repository. One entry per activity
   - Still open, and not in the prompt: (a) the note is not cleared after Confirm, so the next status change opens with the old note filled in; (b) if the API call fails (for example 409), the dropdown keeps the new status; (c) the comment above `SelectStatus` still says `onStatusChange(app.id, ...)`, but it now passes `app`.
 - **What I kept, changed or threw away**: kept all of it.
 - **Outcome**: both bugs fixed and covered by tests. Code0 did much better on a narrow prompt that named the bug than on the open feature request in entry 2.
+
+### 4. Refactoring: removing the lint warnings in useApi
+
+- **Type**: refactoring
+- **Date**: 17 Dec 2026
+- **What I asked**: "Running `npx oxlint src` in client/ gives two warnings in client/src/hooks/useApi.js: react(set-state-in-effect) and react-hooks(exhaustive-deps). Refactor useApi to remove both warnings without changing its behaviour: it must still abort the previous request when deps change, keep the old data visible while reloading, and ignore AbortError. Don't change any other file. Run `npx oxlint src` and `npx vitest run` in client/ to confirm."
+- **What Code0 did**:
+  - First attempt: added a `controllerRef` and kept `setState`. Lint still failed.
+  - Ran `npm install --save-dev oxlint` from the **repo root**, although `oxlint` was already a dev dependency of `client/`.
+  - Spent 1 min 46 s thinking, then replaced `useState` with `useReducer` (`start` / `success` / `failure` actions). It said itself "That didn't help — dispatch still counts as setState" before it had run the linter. When it did run it, the warnings were gone.
+  - Reported 0 lint warnings and 12/12 tests passing.
+- **What I checked against the code**:
+  - `npx oxlint src`: 0 warnings. `npx vitest run`: 12/12. `vite build`: OK.
+  - Behaviour: ran the browser smoke test (search, filter, status change, dashboard all use `useApi`). **14/14 steps pass.** The reducer's `start` case keeps `data`, so old rows stay visible while reloading, as before.
+  - **Wrong claim:** it said it added oxlint to `client/package.json` and that only `useApi.js` changed. In fact it changed the **root** `package.json` and `package-lock.json` (+375 lines), which breaks the "don't change any other file" instruction. I reverted both.
+  - The `controllerRef` check is not needed, because the cleanup already aborts the old request and aborted requests are ignored. It is harmless, so I kept it.
+  - Its explanation of the exhaustive-deps fix ("the controller now lives in a ref") is not the real reason: the `eslint-disable` comment for `deps` is still there and is what silences that rule.
+- **What I kept, changed or threw away**: kept the `useReducer` version of `useApi.js`, and reverted the root `package.json` / `package-lock.json` changes.
+- **Outcome**: lint is clean with the same behaviour. Its summary of what it changed was not accurate, so I checked `git status` myself.

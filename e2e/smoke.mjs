@@ -46,15 +46,22 @@ await p.screenshot({ path: `${out}03-duplicate-error.png` });
 await p.keyboard.press('Escape');
 
 // Status change inline
+// Status change opens a note modal; Cancel must restore the saved status.
 await p.getByLabel('Status for Initech').selectOption('applied');
+await p.getByRole('button', { name: 'Cancel' }).click();
+check(await p.getByLabel('Status for Initech').inputValue() === 'wishlist', 'cancel keeps the saved status');
+await p.getByLabel('Status for Initech').selectOption('applied');
+await p.getByLabel('Status note').fill('Applied via referral link');
+await p.getByRole('button', { name: 'Confirm' }).click();
 await p.getByText('Initech moved to Applied').waitFor();
-check(true, 'inline status change');
+check(true, 'status change with a note');
 
 // Detail + history
 await p.getByRole('button', { name: 'Initech' }).click();
 await p.getByText('Status history').waitFor();
 const hist = await p.locator('.timeline li').count();
 check(hist === 2, `detail shows 2 history entries (got ${hist})`);
+check(await p.locator('.timeline').getByText('Applied via referral link').isVisible(), 'note shows in history');
 await p.screenshot({ path: `${out}04-detail-history.png` });
 await p.keyboard.press('Escape');
 

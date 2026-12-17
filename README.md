@@ -9,8 +9,8 @@ When I apply to many places at once, the details end up spread across email, job
 ## Features
 
 - **Add, edit and delete applications** with company, role, location, job link, applied date, follow-up date and notes.
-- **Status pipeline**: Wishlist → Applied → Interview → Offer, or Rejected / Withdrawn. Status can be changed straight from the list.
-- **Status history**: every change is saved with a timestamp (and an optional note through the API), shown on the detail view.
+- **Status pipeline**: Wishlist → Applied → Interview → Offer, or Rejected / Withdrawn. Status can be changed straight from the list, with an optional note.
+- **Status history**: every change is saved with a timestamp and optional note, shown on the detail view.
 - **Search, filter, sort and pagination**: search company, role or location (partial, case-insensitive), filter by status, sort by date or company.
 - **Dashboard**: counts per status, interview rate, overdue follow-ups and follow-ups due in the next 7 days.
 - **Validation on both sides**: the form checks input as you submit; the API validates every request again and returns field-level errors that the form shows under each input.
@@ -141,31 +141,34 @@ Production build of the frontend: `npm run build` (output in `client/dist`).
 
 ## Testing
 
-Short version: 41 API tests, 9 UI tests and a 12-step browser smoke test, all passing. Details, the bugs I found and fixed, and known limitations are in [docs/TESTING.md](docs/TESTING.md).
+Short version: 41 API tests, 12 UI tests and a 14-step browser smoke test, all passing. Details, the bugs I found and fixed, and known limitations are in [docs/TESTING.md](docs/TESTING.md).
 
 ## AI development experience: Code0
 
-<!-- TODO (Akshay): fill this in from docs/CODE0_LOG.md after the real Code0 sessions. Only describe what actually happened. -->
+I used Code0 (v2.3.2, OpenRouter free models) in VS Code on this repository for four tasks: understanding a request flow, building a small feature, debugging it, and a refactor. I ran the tests and read the diff after every task. Each task is a separate commit, and known bugs are named in the commit message.
 
-_To be completed: a short paragraph on how Code0 fitted into my workflow, what it was good at, and where I had to correct it._
+What worked: Code0 searched the indexed repo well, traced a request across five files with correct line numbers, and when I named a bug precisely it found the cause and fixed it in about four minutes, with tests.
 
-_Other AI tools: to be completed (name any other assistant used and for what)._
+Where I had to correct it: on an open-ended feature request it took over 15 minutes (one 14 min 46 s thinking step), asked to run a whole-disk `find` with a Linux path on Windows (I declined), and left two user-facing bugs. It then changed its test to expect the buggy output and summarised the result as "all tests pass". Twice its summary of what it had changed was wrong (an HTTP 422 this app never returns; a `package.json` change it said was in `client/` but made at the root). My rule became: read `git status` and the diff myself, and add a failing test for any bug before asking for a fix.
+
+**Other AI tools:** I also used Claude (Anthropic) to scaffold the first version of the app and its tests, and to help me check Code0's output. The Code0 tasks below were done in Code0 itself, and the commits show each step.
 
 ### Tasks where I used Code0
 
-| # | Task | What I asked Code0 | How it helped | What I verified myself | Outcome |
+| # | Task | What I asked Code0 | How it helped | What was verified | Outcome |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
+| 1 | Understanding | Explain, file by file, what happens on `PATCH /api/applications/:id/status` with a note | Traced route → `validateObjectId` → Zod schema → controller → `pre('save')` hook with line numbers | Opened each file. Flow correct. Error table wrong: listed a 422 the app never returns, claimed every error is an `ApiError`, missed the `appliedOn` side effect | Flow kept as reference, error table rejected |
+| 2 | Component development | Add an optional note modal when the status changes in the list, with a test | Built `SelectStatus` with the existing `Modal`, passed `note` through `App.jsx`, found and fixed one of its own bugs | Two failing tests showed spaces could not be typed (`trimEnd()` on every keystroke) and Cancel did not reset the dropdown. Its test expected `"Changedstatusforfollow-up"` | Feature kept, 2 bugs sent to task 3 |
+| 3 | Debugging | Fix both named bugs and the wrong test; add tests for spaces and Cancel | Found both causes by line, added `closeWithoutSave` (also covers Escape), 2 new tests | 14/14 client tests incl. the 2 earlier failing ones; diff limited to 2 files | Both bugs fixed |
+| 4 | Refactoring | Remove 2 oxlint warnings in `useApi.js` without changing behaviour | Rewrote the hook with `useReducer` | Lint 0 warnings, 12/12 tests, 14/14 browser smoke steps. It also changed the root `package.json`/lock and reported it as `client/`: reverted | Hook kept, stray changes reverted |
 
-The full log with screenshots is in [docs/CODE0_LOG.md](docs/CODE0_LOG.md).
+The full log, with prompts and what Code0 did step by step, is in [docs/CODE0_LOG.md](docs/CODE0_LOG.md).
 
 ## Known limitations
 
 - No login: everyone who can reach the API sees the same data. Adding auth (JWT + a `userId` on each application) is the next step.
 - "Today" for overdue/upcoming follow-ups is worked out in the server's time zone; dates themselves are stored as UTC midnight.
-- The status note can be sent through the API but the UI does not have a field for it yet.
+- After confirming a status change, the note box is not cleared for the next change, and if the save fails the dropdown keeps the unsaved status until the list reloads.
 - Delete is permanent (no undo or soft delete).
 - Search is a case-insensitive substring match, which does not use an index. Fine for one person's list, not for very large data sets.
 
