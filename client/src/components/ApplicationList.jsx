@@ -138,20 +138,26 @@ function SelectStatus({ app, onChange, initialStatus }) {
     }
   };
 
+  // Close the modal without saving: revert the select to its previous value.
+  const closeWithoutSave = () => {
+    setOpen(false);
+    setStatusValue(initialStatus);
+  };
+
   return open ? (
-    <Modal title="Change status" onClose={() => setOpen(false)}>
+    <Modal title="Change status" onClose={closeWithoutSave}>
       <p className="muted">Add a note (optional, max 300 characters)</p>
       <textarea
         rows={2}
         placeholder="What happened?"
         value={note}
-        onChange={(e) => setNote(e.target.value.trimEnd())}
+        onChange={(e) => setNote(e.target.value)}
         maxLength={300}
         aria-label="Status note"
       />
       <div className="actions">
         <button type="button" className="btn" onClick={handleConfirm}>Confirm</button>
-        <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>
+        <button type="button" className="btn" onClick={closeWithoutSave}>Cancel</button>
       </div>
     </Modal>
   ) : (

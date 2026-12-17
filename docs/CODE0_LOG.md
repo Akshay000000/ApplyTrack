@@ -52,7 +52,23 @@ Code0 (frigga.code0) in VS Code, used on this repository. One entry per activity
   - **Bug 2: Cancel does not put the status back.** `statusValue` is set before the modal opens and is never reset, so after Cancel the dropdown shows the new status although nothing was saved. The prompt said "On Cancel, leave the status as it was."
   - It cut the test file from 4 tests to 1 and dropped the Cancel test, which would have caught bug 2.
   - I confirmed both bugs with 2 small failing tests (expected "HR call booked" and "applied" after Cancel).
-- **What I kept, changed or threw away**: see entry 3 (the fix).
+- **What I kept, changed or threw away**: kept the modal and the `App.jsx` change, and had Code0 fix the 2 bugs (entry 3).
 - **Outcome**: Feature mostly in place, with 2 user-facing bugs that the "all tests pass" summary hid.
 
-### 3.
+### 3. Debugging: fixing the two bugs from entry 2
+
+- **Type**: debugging + testing
+- **Date**: 17 Dec 2026
+- **What I asked**: "In client/src/components/ApplicationList.jsx, SelectStatus has two bugs: (1) the note textarea calls trimEnd() on every keystroke, so spaces can't be typed; (2) after Cancel (or Escape) the dropdown keeps showing the new status even though nothing was saved. Fix both. Also fix ApplicationList.test.jsx: the test expects "Changedstatusforfollow-up", which encodes bug 1. Add tests for typing a note with spaces and for Cancel restoring the previous status."
+- **What Code0 did**:
+  - The new chat opened on Copilot again (not installed here) and switched to OpenRouter when I picked it. This was the same default-provider problem I saw in the QA test.
+  - Read the component, the test and `Modal.jsx`, then named both causes with line numbers: `trimEnd()` at line 148, and `onClose` that never reset `statusValue`.
+  - Fix 1: `setNote(e.target.value)`. Fix 2: a `closeWithoutSave` helper that closes the modal and resets `statusValue` to `initialStatus`, used by both Cancel and the Modal's `onClose`, which also covers Escape and ×. It noticed that `onClose` was the right hook for Escape.
+  - Corrected the wrong expectation and added 2 tests (spaces kept, Cancel restores "applied"). Its first 3 test runs failed to start (exit 255), and the 4th ran.
+  - Took about 4 minutes, compared with 15+ minutes yesterday for the feature.
+- **What I checked against the code**:
+  - Ran the full client suite with my 2 bug tests from entry 2 added: **14 / 14 pass**, including both tests that failed before the fix.
+  - Read the diff: only `ApplicationList.jsx` and its test changed.
+  - Still open, and not in the prompt: (a) the note is not cleared after Confirm, so the next status change opens with the old note filled in; (b) if the API call fails (for example 409), the dropdown keeps the new status; (c) the comment above `SelectStatus` still says `onStatusChange(app.id, ...)`, but it now passes `app`.
+- **What I kept, changed or threw away**: kept all of it.
+- **Outcome**: both bugs fixed and covered by tests. Code0 did much better on a narrow prompt that named the bug than on the open feature request in entry 2.

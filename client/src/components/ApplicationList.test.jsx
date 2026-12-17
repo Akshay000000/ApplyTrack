@@ -40,7 +40,7 @@ describe('ApplicationList', () => {
     // The modal should appear
     await screen.findByRole('dialog', { name: /Change status/i });
 
-    // Enter a note
+    // Enter a note (spaces are preserved)
     const textarea = screen.getByLabelText(/Status note/i);
     await userEvent.type(textarea, "Changed status for follow-up");
 
@@ -48,11 +48,39 @@ describe('ApplicationList', () => {
     const confirmButton = screen.getByRole('button', { name: /Confirm/i });
     await userEvent.click(confirmButton);
 
-    // The note gets trimmed (trimEnd) and the expectation needs to match
     expect(mockChangeStatus).toHaveBeenCalledWith(
       mockApp,
       'interview',
-      "Changedstatusforfollow-up"
+      "Changed status for follow-up"
     );
+  });
+
+  it('preserves spaces typed in the note', async () => {
+    render(<ApplicationList onStatusChange={mockChangeStatus} />);
+
+    const statusSelect = await screen.findByRole('combobox', { name: /Status for Test Company/i });
+    await userEvent.selectOptions(statusSelect, 'interview');
+    await screen.findByRole('dialog', { name: /Change status/i });
+
+    const textarea = screen.getByLabelText(/Status note/i);
+    await userEvent.type(textarea, "note with   spaces");
+
+    expect(textarea.value).toBe("note with   spaces");
+  });
+
+  it('reverts the status to the previous value on Cancel', async () => {
+    render(<ApplicationList onStatusChange={mockChangeStatus} />);
+
+    const statusSelect = await screen.findByRole('combobox', { name: /Status for Test Company/i });
+    await userEvent.selectOptions(statusSelect, 'interview');
+    await screen.findByRole('dialog', { name: /Change status/i });
+
+    const cancelButton = screen.getByRole('button', { name: /Cancel/i });
+    await userEvent.click(cancelButton);
+
+    // Modal closed and the select reverted to its previous value
+    const revertedSelect = await screen.findByRole('combobox', { name: /Status for Test Company/i });
+    expect(revertedSelect.value).toBe('applied');
+    expect(mockChangeStatus).not.toHaveBeenCalled();
   });
 });
